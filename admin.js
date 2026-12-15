@@ -5,7 +5,7 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         const supabaseClient = supabaseConfigured
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
             : null;
-        const applicationTypes = ["Oyuncu", "Whitelist", "Moderatör", "Yetkili", "Verifyed", "Security"];
+        const applicationTypes = ["Oyuncu", "Whitelist", "Moderatör", "Yetkili", "Verifyed", "Security", "Terorist", "Obur üye"];
         let aktifKlasor = "Oyuncu";
         let yenilemeSurumu = 0;
 
@@ -45,7 +45,7 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         function klasorDegistir(tur) {
             aktifKlasor = tur;
             applicationTypes.forEach((type) => {
-                const buttonId = { Oyuncu: "folderOyuncu", Whitelist: "folderWhitelist", Moderatör: "folderMod", Yetkili: "folderYetkili", Verifyed: "folderVerifyed", Security: "folderSecurity" }[type];
+                const buttonId = { Oyuncu: "folderOyuncu", Whitelist: "folderWhitelist", Moderatör: "folderMod", Yetkili: "folderYetkili", Verifyed: "folderVerifyed", Security: "folderSecurity", Terorist: "folderTerorist", "Obur üye": "folderObur" }[type];
                 document.getElementById(buttonId).classList.toggle("active", tur === type);
             });
             document.getElementById("dynamicHeading").textContent =
@@ -69,7 +69,7 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
             try {
                 const { data, error } = await
                     supabaseClient
-                        .from("başvurular")
+                        .from("basvurular")
                         .select("*")
                         .order("created_at", {	ascending:
                     false });
@@ -83,6 +83,8 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
                 document.getElementById("countYetkili").textContent = applications.filter((item) => item.form_turu === "Yetkili").length;
                 document.getElementById("countVerifyed").textContent = applications.filter((item) => item.form_turu === "Verifyed").length;
                 document.getElementById("countSecurity").textContent = applications.filter((item) => item.form_turu === "Security").length;
+                document.getElementById("countTerorist").textContent = applications.filter((item) => item.form_turu === "Terorist").length;
+                document.getElementById("countObur").textContent = applications.filter((item) => item.form_turu === "Obur üye").length;
                 const filtered = applications.filter((item) => item.form_turu === aktifKlasor);
                 if (!filtered.length) {
                     tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Bu klasörde henüz başvuru yok</td></tr>';

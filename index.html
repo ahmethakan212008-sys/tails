@@ -9,7 +9,7 @@
     </head>
     <body>
         <header class="topbar">
-            <div class="brand">TurkHaaven <span>Form</span></div>
+            <div class="brand">Simple RP <span>Form</span></div>
             <div class="login-area">
                 <button class="login-toggle" id="loginToggle" type="button" aria-expanded="false" aria-controls="loginPopover">Yetkili girişi</button>
                 <form class="login-popover hidden" id="loginPopover">
@@ -23,7 +23,16 @@
         </header>
 
         <main>
-            <section id="formScreen" class="page">
+            <section id="WelcomeScreen" class="page welcome-screen">
+                <div class="welcome-card">
+                    <p class="eyebrow">Simple RP hoş geldiniz.</p>
+                    <h1>İlermen için buradayız.</h1>
+                    <p>Başvurunu oluşturmak için aşağıdaki butona tıklayarak forma geç.</p>
+                    <button class="welcome-button" id="goToForms" type="button">Başvuru formuna git</button>
+                </div>
+
+            </section>
+            <section id="formScreen" class="page hidden">
                 <div class="intro">
                     <p class="eyebrow">Aramıza katıl</p>
                     <h1>Başvuru Formu</h1>

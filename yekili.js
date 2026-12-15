@@ -115,7 +115,7 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
                 answers.push(
                     `Ekip deneyimi ve motivasyon:\n${document.getElementById("moderationExperience").value.trim()}`,
                     `Durum değerlendirme yaklaşımı:\n${document.getElementById("moderatorScenario").value.trim()}`
-                );s
+                );
             }
             if (isWhitelist) {
                 answers.push(

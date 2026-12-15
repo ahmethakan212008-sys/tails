@@ -1,12 +1,14 @@
 const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_WbQpgb0yi3tGfqQKyeN4_Q_lam1uyqu";
         const YETKILI_SIFRESI = "drcoconutmerrychristmasisforyou";
-        const supabaseConfigured = /^https?:\/\//.test(SUPABASE_URL) && !SUPABASE_ANON_KEY.includes("BURAYA_");
+        const supabaseConfigured = typeof window.supabase !== "undefined"
+            && /^https?:\/\//.test(SUPABASE_URL)
+            && !SUPABASE_ANON_KEY.includes("BURAYA_");
         const supabaseClient = supabaseConfigured
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
             : null;
 
-        const applicationTypes = ["Oyuncu", "Whitelist", "Moderatör", "Yetkili", "Verifyed", "Security, Terorist", "Obur üye"];
+        const applicationTypes = ["Oyuncu", "Whitelist", "Moderatör", "Yetkili", "Verifyed", "Security", "Atkif üye", "Terorist", "Obur üye"];
         let aktifKlasor = "Oyuncu";
 
         function gondermeDurumunuGuncelle() {
@@ -150,7 +152,7 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         function klasorDegistir(tur) {
             aktifKlasor = tur;
             applicationTypes.forEach((type) => {
-                const buttonId = { Oyuncu: "folderOyuncu", Whitelist: "folderWhitelist", Moderatör: "folderMod", Yetkili: "folderYetkili", Verifyed: "folderVerifyed" , Security: "folderSecurity", Terorist: "folderTerorist", Obur: "folderObur" }[type];
+                const buttonId = { Oyuncu: "folderOyuncu", Whitelist: "folderWhitelist", Moderatör: "folderMod", Yetkili: "folderYetkili", Verifyed: "folderVerifyed", Security: "folderSecurity", "Atkif üye": "folderAtkif", Terorist: "folderTerorist", "Obur üye": "folderObur" }[type];
                 document.getElementById(buttonId).classList.toggle("active", tur === type);
             });
             document.getElementById("thDinamik").textContent = tur === "Oyuncu" || tur === "Whitelist" ? "Karakter adı" : "Başvuru alanı";
@@ -183,6 +185,7 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
                 document.getElementById("countYetkili").textContent = applications.filter((item) => item.form_turu === "Yetkili").length;
                 document.getElementById("countVerifyed").textContent = applications.filter((item) => item.form_turu === "Verifyed").length;
                 document.getElementById("countSecurity").textContent = applications.filter((item) => item.form_turu === "Security").length;
+                document.getElementById("countAtkif").textContent = applications.filter((item) => item.form_turu === "Atkif üye").length;
                 document.getElementById("countTerorist").textContent = applications.filter((item) => item.form_turu === "Terorist").length;
                 document.getElementById("countObur").textContent = applications.filter((item) => item.form_turu === "Obur üye").length;
                 const filtered = applications.filter((item) => item.form_turu === aktifKlasor);
@@ -248,3 +251,8 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
             ekranDegistir("adminPanelScreen");
             verileriYenile();
         }
+        document.getElementById("goToForms").addEventListener("click", () => {
+            document.getElementById("WelcomeScreen").classList.add("hidden");
+            document.getElementById("adminPanelScreen").classList.add("hidden");
+            document.getElementById("formScreen").classList.remove("hidden");
+        });
