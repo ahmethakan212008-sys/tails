@@ -179,7 +179,11 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
                     result = { error: responseText };
                 }
             }
-            if (!response.ok) throw new Error(result.error || `İstek başarısız oldu (${response.status}).`);
+            if (!response.ok) {
+                const error = new Error(result.error || `İstek başarısız oldu (${response.status}).`);
+                error.status = response.status;
+                throw error;
+            }
             return result;
         }
 
@@ -267,7 +271,8 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
                 const closed = ticket.status === "closed";
                 const toggleButton = document.getElementById("toggleTicketStatus");
                 toggleButton.classList.remove("hidden");
-                toggleButton.textContent = closed ? "Ticket’ı yeniden aç" : "Ticket’ı kapat";
+                toggleButton.textContent = closed ? "Ticket’ı yeniden aç" : "Kapat ve sohbeti sil";
+                document.getElementById("deleteTicket").classList.remove("hidden");
                 document.getElementById("moderatorTicketReplyForm").classList.toggle("hidden", closed);
             } else {
                 document.getElementById("userTicketReplyForm").classList.toggle("hidden", ticket.status === "closed");
@@ -445,19 +450,47 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         async function supportToggleTicketStatus() {
             if (!activeSupportTicket) return;
             const button = document.getElementById("toggleTicketStatus");
-            const nextStatus = activeSupportTicket.status === "closed" ? "open" : "closed";
+            const isReopening = activeSupportTicket.status === "closed";
+            if (!isReopening && !window.confirm("Ticket kapatılacak ve ilk mesaj dahil tüm sohbet kalıcı olarak silinecek. Devam edilsin mi?")) return;
+            const ticketId = activeSupportTicket.id;
+            const nextStatus = isReopening ? "open" : "closed";
             button.disabled = true;
             try {
                 await supportApiRequest(
-                    `/api/mod/support/tickets/${encodeURIComponent(activeSupportTicket.id)}/status`,
+                    `/api/mod/support/tickets/${encodeURIComponent(ticketId)}/status`,
                     "PATCH",
                     { status: nextStatus }
                 );
-                await supportOpenModeratorTicket(activeSupportTicket.id);
+                if (isReopening) {
+                    await supportOpenModeratorTicket(ticketId);
+                } else {
+                    activeSupportTicket = null;
+                    document.getElementById("moderatorTicketThread").classList.add("hidden");
+                }
                 await supportLoadModeratorTickets();
-                supportNoticeShow("");
+                supportNoticeShow(isReopening ? "" : "Ticket kapatıldı ve sohbet kalıcı olarak silindi.");
             } catch (error) {
                 supportNoticeShow("Ticket durumu güncellenemedi: " + error.message);
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function supportDeleteTicket() {
+            if (!activeSupportTicket) return;
+            if (!window.confirm("Ticket ve ilk mesaj dahil tüm sohbet kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?")) return;
+
+            const button = document.getElementById("deleteTicket");
+            const ticketId = activeSupportTicket.id;
+            button.disabled = true;
+            try {
+                await supportApiRequest(`/api/mod/support/tickets/${encodeURIComponent(ticketId)}`, "DELETE");
+                activeSupportTicket = null;
+                document.getElementById("moderatorTicketThread").classList.add("hidden");
+                await supportLoadModeratorTickets();
+                supportNoticeShow("Ticket ve sohbet kalıcı olarak silindi.");
+            } catch (error) {
+                supportNoticeShow("Sohbet silinemedi: " + error.message);
             } finally {
                 button.disabled = false;
             }
@@ -474,7 +507,16 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
                         await supportOpenUserTicket(activeTicketCode);
                     }
                 } catch (error) {
-                    supportNoticeShow("Ticket yenilenemedi: " + error.message);
+                    if (supportMode !== "moderator" && activeTicketCode && error.status === 404) {
+                        activeTicketCode = "";
+                        window.clearInterval(supportRefreshTimer);
+                        supportRefreshTimer = null;
+                        document.getElementById("userTicketThread").classList.add("hidden");
+                        document.getElementById("userTicketMessages").textContent = "";
+                        supportNoticeShow("Ticket kapatıldı veya silindi. Sohbet artık kullanılamıyor.");
+                    } else {
+                        supportNoticeShow("Ticket yenilenemedi: " + error.message);
+                    }
                 }
             }, 5000);
         }
@@ -609,6 +651,7 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         });
         document.getElementById("copyTicketCode").addEventListener("click", supportCopyTicketCode);
         document.getElementById("toggleTicketStatus").addEventListener("click", supportToggleTicketStatus);
+        document.getElementById("deleteTicket").addEventListener("click", supportDeleteTicket);
         document.getElementById("adminLoginForm").addEventListener("submit", yetkiliGirisi);
         document.getElementById("loginToggle").addEventListener("click", () => {
             const isExpanded = document.getElementById("loginToggle").getAttribute("aria-expanded") === "true";

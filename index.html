@@ -282,7 +282,10 @@
                                 <h2 id="moderatorConversationSubject"></h2>
                                 <span id="moderatorConversationStatus" class="ticket-status"></span>
                             </div>
-                            <button id="toggleTicketStatus" class="ticket-close-button hidden" type="button"></button>
+                            <div class="ticket-actions">
+                                <button id="toggleTicketStatus" class="ticket-close-button hidden" type="button"></button>
+                                <button id="deleteTicket" class="ticket-delete-button hidden" type="button">Sohbeti sil</button>
+                            </div>
                         </div>
                         <div id="moderatorTicketMessages" class="ticket-messages" aria-live="polite"></div>
                         <form id="moderatorTicketReplyForm" class="ticket-reply-form" data-mode="moderator">

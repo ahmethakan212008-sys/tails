@@ -175,6 +175,18 @@ async function getTicketMessages(ticketId) {
     return supabaseRequest(`support_ticket_messages?${query}`);
 }
 
+async function deleteSupportTicket(ticketId) {
+    const deletedTickets = await supabaseRequest(`support_tickets?id=eq.${ticketId}`, {
+        method: "DELETE",
+        prefer: "return=representation"
+    });
+    if (!deletedTickets?.length) {
+        const error = new Error("Ticket bulunamadı veya zaten silinmiş.");
+        error.statusCode = 404;
+        throw error;
+    }
+}
+
 function encodeBase64Url(value) {
     return Buffer.from(value).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
@@ -400,18 +412,30 @@ async function handleApiRequest(request, response, requestUrl) {
 
         const moderatorStatusMatch = requestUrl.pathname.match(/^\/api\/mod\/support\/tickets\/([0-9a-f-]{36})\/status$/i);
         if (moderatorStatusMatch && request.method === "PATCH") {
-            await findTicketById(moderatorStatusMatch[1]);
             const body = await readJsonBody(request);
             if (!["open", "waiting_user", "closed"].includes(body.status)) {
                 const error = new Error("Ticket durumu geçersiz.");
                 error.statusCode = 400;
                 throw error;
             }
+            if (body.status === "closed") {
+                await deleteSupportTicket(moderatorStatusMatch[1]);
+                sendJson(response, 200, { ok: true, deleted: true });
+                return;
+            }
+            await findTicketById(moderatorStatusMatch[1]);
             await supabaseRequest(`support_tickets?id=eq.${moderatorStatusMatch[1]}`, {
                 method: "PATCH",
                 body: { status: body.status }
             });
             sendJson(response, 200, { ok: true });
+            return;
+        }
+
+        const moderatorTicketMatch = requestUrl.pathname.match(/^\/api\/mod\/support\/tickets\/([0-9a-f-]{36})$/i);
+        if (moderatorTicketMatch && request.method === "DELETE") {
+            await deleteSupportTicket(moderatorTicketMatch[1]);
+            sendJson(response, 200, { ok: true, deleted: true });
             return;
         }
 

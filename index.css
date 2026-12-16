@@ -125,10 +125,13 @@
         .status-open { background: rgba(240, 178, 50, .18); color: #ffd779; }
         .status-waiting_user { background: rgba(120, 133, 255, .2); color: #cbd0ff; }
         .status-closed { background: rgba(120, 130, 150, .2); color: #c0c5d3; }
-        .support-conversation-heading { align-items: flex-start; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+        .support-conversation-heading { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
         .support-conversation-heading .eyebrow { margin-bottom: 6px; }
         .support-conversation-heading h2 { margin-bottom: 9px; font-size: 20px; overflow-wrap: anywhere; }
+        .ticket-actions { display: flex; flex: 0 0 auto; gap: 8px; }
         .ticket-close-button { width: auto; flex: 0 0 auto; padding: 9px 12px; background: #4b5060; font-size: 12px; }
+        .ticket-delete-button { width: auto; flex: 0 0 auto; padding: 9px 12px; background: #a93642; font-size: 12px; }
+        .ticket-delete-button:hover { background: #c33d4b; }
         .ticket-messages { display: flex; max-height: 420px; min-height: 120px; flex-direction: column; gap: 12px; overflow-y: auto; padding: 18px 2px; }
         .ticket-message { width: fit-content; max-width: 88%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px 14px 14px 4px; background: var(--surface-raised); }
         .ticket-message.own { align-self: flex-end; border-color: rgba(120, 133, 255, .28); border-radius: 14px 14px 4px 14px; background: rgba(120, 133, 255, .13); }
@@ -223,7 +226,9 @@
             .support-account-bar { align-items: stretch; flex-direction: column; }
             .support-ticket-layout { grid-template-columns: 1fr; }
             .support-conversation-heading { flex-direction: column; }
-            .ticket-close-button { width: 100%; }
+            .support-conversation-heading { flex-direction: column; }
+            .ticket-actions { width: 100%; flex-direction: column; }
+            .ticket-close-button, .ticket-delete-button { width: 100%; }
             .support-ticket-item-top { flex-direction: column; }
         }
 
