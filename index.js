@@ -8,8 +8,14 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
             : null;
 
-        const applicationTypes = ["Oyuncu", "Whitelist", "Moderatör", "Yetkili", "Verifyed", "Security", "Atkif üye", "Terorist", "Obur üye"];
+        const applicationTypes = ["Oyuncu", "Whitelist", "Moderatör", "Yetkili", "Verifyed", "Security", "Atkif üye", "Terorist", "Obur üye", "Destek - Oyun içi", "Destek - Teknik/Discord"];
         let aktifKlasor = "Oyuncu";
+        let supportMode = "user";
+        let supportTickets = [];
+        let activeSupportTicket = null;
+        let activeTicketCode = "";
+        let supportRefreshTimer = null;
+        let supportReturnScreen = "WelcomeScreen";
 
         function gondermeDurumunuGuncelle() {
             const form = document.getElementById("rpForm");
@@ -64,8 +70,11 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         }
 
         function ekranDegistir(id) {
-            document.getElementById("formScreen").classList.toggle("hidden", id !== "formScreen");
-            document.getElementById("adminPanelScreen").classList.toggle("hidden", id !== "adminPanelScreen");
+            if (id !== "supportScreen") supportReturnScreen = id;
+            ["WelcomeScreen", "formScreen", "supportScreen", "adminPanelScreen"].forEach((screen) => {
+                document.getElementById(screen).classList.toggle("hidden", id !== screen);
+            });
+            window.scrollTo(0, 0);
         }
 
         function loginPopoverGoster(goster) {
@@ -149,13 +158,360 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
             }
         }
 
+        async function supportApiRequest(path, method = "GET", body) {
+            const options = {
+                method,
+                credentials: "same-origin",
+                headers: {}
+            };
+            if (body !== undefined) {
+                options.headers["Content-Type"] = "application/json";
+                options.body = JSON.stringify(body);
+            }
+
+            const response = await fetch(path, options);
+            const responseText = await response.text();
+            let result = {};
+            if (responseText) {
+                try {
+                    result = JSON.parse(responseText);
+                } catch {
+                    result = { error: responseText };
+                }
+            }
+            if (!response.ok) throw new Error(result.error || `İstek başarısız oldu (${response.status}).`);
+            return result;
+        }
+
+        function supportNoticeShow(message) {
+            const notice = document.getElementById("supportNotice");
+            notice.textContent = message;
+            notice.classList.toggle("hidden", !message);
+        }
+
+        function supportStatusLabel(status) {
+            return {
+                open: "Moderatör yanıtı bekleniyor",
+                waiting_user: "Kullanıcı yanıtı bekleniyor",
+                closed: "Kapatıldı"
+            }[status] || "Açık";
+        }
+
+        function supportCategoryLabel(category) {
+            return category === "gameplay" ? "Oyun içi destek" : "Teknik / Discord desteği";
+        }
+
+        function supportRenderModeratorTicketList() {
+            const list = document.getElementById("supportTicketList");
+            if (!supportTickets.length) {
+                list.innerHTML = '<p class="support-empty-state">Henüz açılmış ticket yok.</p>';
+                return;
+            }
+
+            list.innerHTML = supportTickets.map((ticket) => `
+                <button class="support-ticket-item ${activeSupportTicket?.id === ticket.id ? "active" : ""}" type="button" data-ticket-id="${escapeHtml(ticket.id)}">
+                    <span class="support-ticket-item-top">
+                        <strong>${escapeHtml(ticket.subject)}</strong>
+                        <span class="ticket-status status-${escapeHtml(ticket.status)}">${escapeHtml(supportStatusLabel(ticket.status))}</span>
+                    </span>
+                    <span class="support-ticket-item-meta">${escapeHtml(supportCategoryLabel(ticket.category))} · ${escapeHtml(new Date(ticket.created_at).toLocaleDateString("tr-TR"))}</span>
+                </button>
+            `).join("");
+
+            list.querySelectorAll("[data-ticket-id]").forEach((button) => {
+                button.addEventListener("click", () => supportOpenModeratorTicket(button.dataset.ticketId));
+            });
+        }
+
+        function supportRenderMessages(ticket, messages, mode) {
+            const target = document.getElementById(mode === "moderator" ? "moderatorTicketMessages" : "userTicketMessages");
+            const initialMessage = {
+                sender_role: "user",
+                body: ticket.initial_message,
+                created_at: ticket.created_at
+            };
+            target.innerHTML = [initialMessage, ...messages].map((message) => {
+                const isOwnMessage = mode === "moderator"
+                    ? message.sender_role === "moderator"
+                    : message.sender_role === "user";
+                const sender = mode === "moderator"
+                    ? (isOwnMessage ? "Moderatör" : "Kullanıcı")
+                    : (isOwnMessage ? "Sen" : "Moderatör");
+                const date = new Date(message.created_at).toLocaleString("tr-TR", {
+                    dateStyle: "short",
+                    timeStyle: "short"
+                });
+                return `<article class="ticket-message ${isOwnMessage ? "own" : ""}">
+                    <div class="ticket-message-meta"><strong>${sender}</strong><time>${escapeHtml(date)}</time></div>
+                    <p>${escapeHtml(message.body)}</p>
+                </article>`;
+            }).join("");
+            target.scrollTop = target.scrollHeight;
+        }
+
+        function supportShowThread(ticket, messages, mode) {
+            activeSupportTicket = ticket;
+            supportMode = mode;
+            const isModerator = mode === "moderator";
+            const threadId = isModerator ? "moderatorTicketThread" : "userTicketThread";
+            const prefix = isModerator ? "moderator" : "user";
+            document.getElementById("userTicketThread").classList.toggle("hidden", isModerator);
+            document.getElementById("moderatorTicketThread").classList.toggle("hidden", !isModerator);
+            document.getElementById(`${prefix}ConversationCategory`).textContent = supportCategoryLabel(ticket.category);
+            document.getElementById(`${prefix}ConversationSubject`).textContent = ticket.subject;
+            const status = document.getElementById(`${prefix}ConversationStatus`);
+            status.textContent = supportStatusLabel(ticket.status);
+            status.className = `ticket-status status-${ticket.status}`;
+
+            if (isModerator) {
+                const closed = ticket.status === "closed";
+                const toggleButton = document.getElementById("toggleTicketStatus");
+                toggleButton.classList.remove("hidden");
+                toggleButton.textContent = closed ? "Ticket’ı yeniden aç" : "Ticket’ı kapat";
+                document.getElementById("moderatorTicketReplyForm").classList.toggle("hidden", closed);
+            } else {
+                document.getElementById("userTicketReplyForm").classList.toggle("hidden", ticket.status === "closed");
+            }
+            document.getElementById(threadId).classList.remove("hidden");
+            supportRenderMessages(ticket, messages, mode);
+            if (isModerator) supportRenderModeratorTicketList();
+        }
+
+        async function supportOpenUserTicket(ticketCode) {
+            const result = await supportApiRequest("/api/support/tickets/access", "POST", { ticketCode });
+            activeTicketCode = ticketCode;
+            document.getElementById("ticketCodeCard").classList.add("hidden");
+            supportShowThread(result.ticket, result.messages, "user");
+            supportStartPolling();
+        }
+
+        async function supportLoadModeratorTickets() {
+            const result = await supportApiRequest("/api/mod/support/tickets");
+            supportTickets = result.tickets || [];
+            if (activeSupportTicket) {
+                activeSupportTicket = supportTickets.find((ticket) => ticket.id === activeSupportTicket.id) || null;
+                if (activeSupportTicket) {
+                    const status = document.getElementById("moderatorConversationStatus");
+                    status.textContent = supportStatusLabel(activeSupportTicket.status);
+                    status.className = `ticket-status status-${activeSupportTicket.status}`;
+                } else {
+                    document.getElementById("moderatorTicketThread").classList.add("hidden");
+                }
+            }
+            supportRenderModeratorTicketList();
+        }
+
+        async function supportOpenModeratorTicket(ticketId) {
+            const result = await supportApiRequest(`/api/mod/support/tickets/${encodeURIComponent(ticketId)}/messages`);
+            supportShowThread(result.ticket, result.messages, "moderator");
+        }
+
+        async function supportCreateTicket(event) {
+            event.preventDefault();
+            const form = document.getElementById("supportForm");
+            if (!form.reportValidity()) return;
+
+            const submitButton = document.getElementById("supportSubmitButton");
+            submitButton.disabled = true;
+            supportNoticeShow("");
+            try {
+                const result = await supportApiRequest("/api/support/tickets", "POST", {
+                    category: document.getElementById("supportType").value,
+                    subject: document.getElementById("supportSubject").value.trim(),
+                    initialMessage: document.getElementById("supportMessage").value.trim()
+                });
+                form.reset();
+                activeTicketCode = result.ticketCode;
+                document.getElementById("createdTicketCode").textContent = result.ticketCode;
+                document.getElementById("ticketCodeCard").classList.remove("hidden");
+                supportShowThread(result.ticket, [], "user");
+                supportStartPolling();
+            } catch (error) {
+                supportNoticeShow("Ticket oluşturulamadı: " + error.message);
+            } finally {
+                submitButton.disabled = false;
+            }
+        }
+
+        async function supportAccessTicket(event) {
+            event.preventDefault();
+            const form = document.getElementById("ticketAccessForm");
+            if (!form.reportValidity()) return;
+
+            const button = document.getElementById("ticketAccessButton");
+            button.disabled = true;
+            supportNoticeShow("");
+            try {
+                const code = document.getElementById("ticketAccessCode").value.trim().toLowerCase();
+                await supportOpenUserTicket(code);
+                form.reset();
+            } catch (error) {
+                supportNoticeShow("Ticket açılamadı: " + error.message);
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function supportModeratorLogin(event) {
+            event.preventDefault();
+            const form = document.getElementById("moderatorLoginForm");
+            if (!form.reportValidity()) return;
+
+            const button = document.getElementById("moderatorLoginButton");
+            const notice = document.getElementById("moderatorLoginNotice");
+            button.disabled = true;
+            notice.textContent = "";
+            notice.classList.add("hidden");
+            try {
+                await supportApiRequest("/api/mod/support/login", "POST", {
+                    password: document.getElementById("moderatorPassword").value
+                });
+                form.reset();
+                loginPopoverGoster(false);
+                ekranDegistir("supportScreen");
+                supportNoticeShow("");
+                supportMode = "moderator";
+                activeTicketCode = "";
+                activeSupportTicket = null;
+                document.getElementById("userTicketThread").classList.add("hidden");
+                document.getElementById("supportEntryArea").classList.add("hidden");
+                document.getElementById("moderatorWorkspace").classList.remove("hidden");
+                await supportLoadModeratorTickets();
+                supportStartPolling();
+            } catch (error) {
+                notice.textContent = "Giriş başarısız: " + error.message;
+                notice.classList.remove("hidden");
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function supportModeratorLogout() {
+            try {
+                await supportApiRequest("/api/mod/support/logout", "POST", {});
+            } catch (error) {
+                supportNoticeShow("Çıkış yapılamadı: " + error.message);
+                return;
+            }
+            window.clearInterval(supportRefreshTimer);
+            supportRefreshTimer = null;
+            supportMode = "user";
+            activeTicketCode = "";
+            activeSupportTicket = null;
+            supportTickets = [];
+            document.getElementById("moderatorTicketThread").classList.add("hidden");
+            document.getElementById("moderatorWorkspace").classList.add("hidden");
+            document.getElementById("supportEntryArea").classList.remove("hidden");
+            supportNoticeShow("");
+        }
+
+        async function supportSendReply(event) {
+            event.preventDefault();
+            const form = event.currentTarget;
+            if (!form.reportValidity() || !activeSupportTicket) return;
+
+            const mode = form.dataset.mode;
+            const isModerator = mode === "moderator";
+            const inputId = isModerator ? "moderatorTicketReply" : "userTicketReply";
+            const buttonId = isModerator ? "moderatorTicketReplyButton" : "userTicketReplyButton";
+            const button = document.getElementById(buttonId);
+            button.disabled = true;
+            supportNoticeShow("");
+            try {
+                const message = document.getElementById(inputId).value.trim();
+                if (isModerator) {
+                    await supportApiRequest(
+                        `/api/mod/support/tickets/${encodeURIComponent(activeSupportTicket.id)}/messages`,
+                        "POST",
+                        { message }
+                    );
+                    await supportOpenModeratorTicket(activeSupportTicket.id);
+                    await supportLoadModeratorTickets();
+                } else {
+                    await supportApiRequest("/api/support/tickets/messages", "POST", {
+                        ticketCode: activeTicketCode,
+                        message
+                    });
+                    await supportOpenUserTicket(activeTicketCode);
+                }
+                form.reset();
+            } catch (error) {
+                supportNoticeShow("Mesaj gönderilemedi: " + error.message);
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function supportToggleTicketStatus() {
+            if (!activeSupportTicket) return;
+            const button = document.getElementById("toggleTicketStatus");
+            const nextStatus = activeSupportTicket.status === "closed" ? "open" : "closed";
+            button.disabled = true;
+            try {
+                await supportApiRequest(
+                    `/api/mod/support/tickets/${encodeURIComponent(activeSupportTicket.id)}/status`,
+                    "PATCH",
+                    { status: nextStatus }
+                );
+                await supportOpenModeratorTicket(activeSupportTicket.id);
+                await supportLoadModeratorTickets();
+                supportNoticeShow("");
+            } catch (error) {
+                supportNoticeShow("Ticket durumu güncellenemedi: " + error.message);
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        function supportStartPolling() {
+            window.clearInterval(supportRefreshTimer);
+            supportRefreshTimer = window.setInterval(async () => {
+                try {
+                    if (supportMode === "moderator" && !document.getElementById("moderatorWorkspace").classList.contains("hidden")) {
+                        await supportLoadModeratorTickets();
+                        if (activeSupportTicket) await supportOpenModeratorTicket(activeSupportTicket.id);
+                    } else if (activeTicketCode && !document.getElementById("userTicketThread").classList.contains("hidden")) {
+                        await supportOpenUserTicket(activeTicketCode);
+                    }
+                } catch (error) {
+                    supportNoticeShow("Ticket yenilenemedi: " + error.message);
+                }
+            }, 5000);
+        }
+
+        async function supportCopyTicketCode() {
+            const code = document.getElementById("createdTicketCode").textContent;
+            try {
+                await navigator.clipboard.writeText(code);
+                supportNoticeShow("Ticket kodu panoya kopyalandı.");
+            } catch (error) {
+                supportNoticeShow("Kopyalama başarısız. Kodu seçip elle kopyala.");
+            }
+        }
+
         function klasorDegistir(tur) {
             aktifKlasor = tur;
             applicationTypes.forEach((type) => {
-                const buttonId = { Oyuncu: "folderOyuncu", Whitelist: "folderWhitelist", Moderatör: "folderMod", Yetkili: "folderYetkili", Verifyed: "folderVerifyed", Security: "folderSecurity", "Atkif üye": "folderAtkif", Terorist: "folderTerorist", "Obur üye": "folderObur" }[type];
+                const buttonId = {
+                    Oyuncu: "folderOyuncu",
+                    Whitelist: "folderWhitelist",
+                    Moderatör: "folderMod",
+                    Yetkili: "folderYetkili",
+                    Verifyed: "folderVerifyed",
+                    Security: "folderSecurity",
+                    "Atkif üye": "folderAtkif",
+                    Terorist: "folderTerorist",
+                    "Obur üye": "folderObur",
+                    "Destek - Oyun içi": "folderSupportGame",
+                    "Destek - Teknik/Discord": "folderSupportTech"
+                }[type];
                 document.getElementById(buttonId).classList.toggle("active", tur === type);
             });
-            document.getElementById("thDinamik").textContent = tur === "Oyuncu" || tur === "Whitelist" ? "Karakter adı" : "Başvuru alanı";
+            document.getElementById("thDinamik").textContent = tur === "Oyuncu" || tur === "Whitelist"
+                ? "Karakter adı"
+                : tur.startsWith("Destek - ")
+                    ? "Konu"
+                    : "Başvuru alanı";
             verileriYenile();
         }
 
@@ -188,6 +544,8 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
                 document.getElementById("countAtkif").textContent = applications.filter((item) => item.form_turu === "Atkif üye").length;
                 document.getElementById("countTerorist").textContent = applications.filter((item) => item.form_turu === "Terorist").length;
                 document.getElementById("countObur").textContent = applications.filter((item) => item.form_turu === "Obur üye").length;
+                document.getElementById("countSupportGame").textContent = applications.filter((item) => item.form_turu === "Destek - Oyun içi").length;
+                document.getElementById("countSupportTech").textContent = applications.filter((item) => item.form_turu === "Destek - Teknik/Discord").length;
                 const filtered = applications.filter((item) => item.form_turu === aktifKlasor);
 
                 if (filtered.length === 0) {
@@ -235,7 +593,23 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         document.getElementById("rpForm").addEventListener("submit", basvuruGonder);
         document.getElementById("rpForm").addEventListener("input", gondermeDurumunuGuncelle);
         document.getElementById("rpForm").addEventListener("change", gondermeDurumunuGuncelle);
-        document.getElementById("loginPopover").addEventListener("submit", yetkiliGirisi);
+        document.getElementById("supportForm").addEventListener("submit", supportCreateTicket);
+        document.getElementById("ticketAccessForm").addEventListener("submit", supportAccessTicket);
+        document.getElementById("moderatorLoginForm").addEventListener("submit", supportModeratorLogin);
+        document.getElementById("userTicketReplyForm").addEventListener("submit", supportSendReply);
+        document.getElementById("moderatorTicketReplyForm").addEventListener("submit", supportSendReply);
+        document.getElementById("moderatorSignOut").addEventListener("click", supportModeratorLogout);
+        document.getElementById("refreshSupportTickets").addEventListener("click", async () => {
+            try {
+                await supportLoadModeratorTickets();
+                if (activeSupportTicket) await supportOpenModeratorTicket(activeSupportTicket.id);
+            } catch (error) {
+                supportNoticeShow("Ticket’lar yenilenemedi: " + error.message);
+            }
+        });
+        document.getElementById("copyTicketCode").addEventListener("click", supportCopyTicketCode);
+        document.getElementById("toggleTicketStatus").addEventListener("click", supportToggleTicketStatus);
+        document.getElementById("adminLoginForm").addEventListener("submit", yetkiliGirisi);
         document.getElementById("loginToggle").addEventListener("click", () => {
             const isExpanded = document.getElementById("loginToggle").getAttribute("aria-expanded") === "true";
             loginPopoverGoster(!isExpanded);
@@ -251,8 +625,19 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
             ekranDegistir("adminPanelScreen");
             verileriYenile();
         }
-        document.getElementById("goToForms").addEventListener("click", () => {
-            document.getElementById("WelcomeScreen").classList.add("hidden");
-            document.getElementById("adminPanelScreen").classList.add("hidden");
-            document.getElementById("formScreen").classList.remove("hidden");
+        document.getElementById("goToForms").addEventListener("click", () => ekranDegistir("formScreen"));
+        document.getElementById("goToSupport").addEventListener("click", () => {
+            ekranDegistir("supportScreen");
+            if (activeTicketCode || !document.getElementById("moderatorWorkspace").classList.contains("hidden")) supportStartPolling();
         });
+        document.getElementById("openSupportQueue").addEventListener("click", () => {
+            ekranDegistir("supportScreen");
+            if (activeTicketCode || !document.getElementById("moderatorWorkspace").classList.contains("hidden")) supportStartPolling();
+        });
+        document.getElementById("backToWelcome").addEventListener("click", () => {
+            window.clearInterval(supportRefreshTimer);
+            supportRefreshTimer = null;
+            window.history.replaceState(null, "", window.location.pathname);
+            ekranDegistir(supportReturnScreen);
+        });
+        if (new URLSearchParams(window.location.search).get("support") === "1") ekranDegistir("supportScreen");

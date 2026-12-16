@@ -6,7 +6,7 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
             : null;
 
-        const applicationTypes = ["Oyuncu", "Whitelist", "Moderatör", "Yetkili", "Verifyed", "Security", "Terorist", "Obur üye"];
+        const applicationTypes = ["Oyuncu", "Whitelist", "Moderatör", "Yetkili", "Verifyed", "Security", "Terorist", "Obur üye", "Destek - Oyun içi", "Destek - Teknik/Discord"];
         let aktifKlasor = "Oyuncu";
 
         function gondermeDurumunuGuncelle() {
@@ -147,13 +147,60 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
             }
         }
 
+        async function destekGonder(event) {
+            event.preventDefault();
+            const form = document.getElementById("supportForm");
+            if (!form.reportValidity()) return;
+
+            if (!supabaseConfigured) {
+                alert("Destek taleplerini kaydetmek için dosyadaki Supabase URL ve anon key alanlarını yapılandırın.");
+                return;
+            }
+
+            const type = document.getElementById("supportType").value;
+            const ticket = {
+                discord_adi: document.getElementById("supportDiscordName").value.trim(),
+                yas: Number(document.getElementById("supportAge").value),
+                karakter_adi: document.getElementById("supportSubject").value.trim(),
+                deneyim: `Destek türü: ${type}\n\nAçıklama:\n${document.getElementById("supportMessage").value.trim()}`,
+                form_turu: type
+            };
+            const submitButton = document.getElementById("supportSubmitButton");
+            submitButton.disabled = true;
+            try {
+                const { error } = await supabaseClient.from("basvurular").insert([ticket]);
+                if (error) throw error;
+                alert("Destek talebin başarıyla gönderildi. Ekibimiz Discord üzerinden sana ulaşacak.");
+                form.reset();
+            } catch (error) {
+                alert("Destek talebi gönderilemedi: " + error.message);
+            } finally {
+                submitButton.disabled = false;
+            }
+        }
+
         function klasorDegistir(tur) {
             aktifKlasor = tur;
             applicationTypes.forEach((type) => {
-                const buttonId = { Oyuncu: "folderOyuncu", Whitelist: "folderWhitelist", Moderatör: "folderMod", Yetkili: "folderYetkili", Verifyed: "folderVerifyed" }[type];
+                const buttonId = {
+                    Oyuncu: "folderOyuncu",
+                    Whitelist: "folderWhitelist",
+                    Moderatör: "folderMod",
+                    Yetkili: "folderYetkili",
+                    Verifyed: "folderVerifyed",
+                    Security: "folderSecurity",
+                    Terorist: "folderTerorist",
+                    "Obur üye": "folderObur",
+                    "Destek - Oyun içi": "folderSupportGame",
+                    "Destek - Teknik/Discord": "folderSupportTech"
+                }[type];
                 document.getElementById(buttonId).classList.toggle("active", tur === type);
             });
-            document.getElementById("thDinamik").textContent = tur === "Oyuncu" || tur === "Whitelist" ? "Karakter adı" : "Başvuru alanı";
+            document.getElementById("thDinamik").textContent = tur === "Oyuncu" || tur === "Whitelist"
+                ? "Karakter adı"
+                : tur.startsWith("Destek - ")
+                    ? "Konu"
+                    : "Başvuru alanı";
             verileriYenile();
         }
 
@@ -185,6 +232,8 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
                 document.getElementById("countSecurity").textContent = applications.filter((item) => item.form_turu === "Security").length;
                 document.getElementById("countTerorist").textContent = applications.filter((item) => item.form_turu === "Terorist").length;
                 document.getElementById("countObur").textContent = applications.filter((item) => item.form_turu === "Obur üye").length;
+                document.getElementById("countSupportGame").textContent = applications.filter((item) => item.form_turu === "Destek - Oyun içi").length;
+                document.getElementById("countSupportTech").textContent = applications.filter((item) => item.form_turu === "Destek - Teknik/Discord").length;
                 const filtered = applications.filter((item) => item.form_turu === aktifKlasor);
 
                 if (filtered.length === 0) {
@@ -232,6 +281,7 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         document.getElementById("rpForm").addEventListener("submit", basvuruGonder);
         document.getElementById("rpForm").addEventListener("input", gondermeDurumunuGuncelle);
         document.getElementById("rpForm").addEventListener("change", gondermeDurumunuGuncelle);
+        document.getElementById("supportForm").addEventListener("submit", destekGonder);
         document.getElementById("loginPopover").addEventListener("submit", yetkiliGirisi);
         document.getElementById("loginToggle").addEventListener("click", () => {
             const isExpanded = document.getElementById("loginToggle").getAttribute("aria-expanded") === "true";

@@ -12,13 +12,23 @@
             <div class="brand">Simple RP <span>Form</span></div>
             <div class="login-area">
                 <button class="login-toggle" id="loginToggle" type="button" aria-expanded="false" aria-controls="loginPopover">Yetkili girişi</button>
-                <form class="login-popover hidden" id="loginPopover">
-                    <h2>Yetkili girişi</h2>
-                    <p>Başvuruları incelemek için yönetici şifrenizi girin. Başvuru göndermek için giriş yapmanız gerekmez</p>
-                    <label for="adminPassword">Yönetici şifresi</label>
-                    <input type="password" id="adminPassword" autocomplete="current-password" placeholder="Şifrenizi girin" required>
-                    <button type="submit">Panele giriş yap</button>
-                </form>
+                <div class="login-popover hidden" id="loginPopover">
+                    <form id="adminLoginForm">
+                        <h2>Başvuru paneli</h2>
+                        <p>Başvuruları incelemek için yönetici şifrenizi girin.</p>
+                        <label for="adminPassword">Yönetici şifresi</label>
+                        <input type="password" id="adminPassword" autocomplete="current-password" placeholder="Şifrenizi girin" required>
+                        <button type="submit">Panele giriş yap</button>
+                    </form>
+                    <form id="moderatorLoginForm" class="login-popover-section">
+                        <h2>Destek ticket’ları</h2>
+                        <p>Ticket’ları incelemek ve yanıtlamak için yetkili şifrenizi girin.</p>
+                        <label for="moderatorPassword">Destek yetkilisi şifresi</label>
+                        <input type="password" id="moderatorPassword" autocomplete="current-password" required>
+                        <p id="moderatorLoginNotice" class="notice hidden" role="alert"></p>
+                        <button id="moderatorLoginButton" type="submit">Ticket paneline giriş yap</button>
+                    </form>
+                </div>
             </div>
         </header>
 
@@ -26,9 +36,26 @@
             <section id="WelcomeScreen" class="page welcome-screen">
                 <div class="welcome-card">
                     <p class="eyebrow">Simple RP hoş geldiniz.</p>
-                    <h1>İlermen için buradayız.</h1>
-                    <p>Başvurunu oluşturmak için aşağıdaki butona tıklayarak forma geç.</p>
-                    <button class="welcome-button" id="goToForms" type="button">Başvuru formuna git</button>
+                    <h1>İlerlemen için buradayız.</h1>
+                    <p>Devam etmek için ihtiyacına uygun seçeneği belirle.</p>
+                    <div class="welcome-options">
+                        <article class="welcome-option">
+                            <p class="welcome-option-label">BAŞVURU</p>
+                            <h2>Sunucuya katıl</h2>
+                            <p>Oyuncu, whitelist veya ekip başvurunu oluştur.</p>
+                            <button class="welcome-button welcome-button-primary" id="goToForms" type="button">
+                                <span>Başvuru formuna git</span><span aria-hidden="true">→</span>
+                            </button>
+                        </article>
+                        <article class="welcome-option">
+                            <p class="welcome-option-label">DESTEK MERKEZİ</p>
+                            <h2>Destek al</h2>
+                            <p>Oyun içi veya teknik bir sorun için bize ulaş.</p>
+                            <button class="welcome-button welcome-button-secondary" id="goToSupport" type="button">
+                                <span>Destek formuna git</span><span aria-hidden="true">→</span>
+                            </button>
+                        </article>
+                    </div>
                 </div>
 
             </section>
@@ -145,6 +172,126 @@
                         </div>
                     </section>
                 </form>
+
+            </section>
+
+            <section id="supportScreen" class="page support-screen hidden" aria-labelledby="supportHeading">
+                <button class="back-button" id="backToWelcome" type="button">Ana ekrana dön</button>
+                <div class="intro support-intro">
+                    <p class="eyebrow">Yardıma mı ihtiyacın var?</p>
+                    <h1 id="supportHeading">Destek Merkezi</h1>
+                    <p class="intro-copy">Ticket açıp sana verilen özel kodla konuşmana dönebilir, moderatör yanıtlarını buradan takip edebilirsin.</p>
+                </div>
+                <p id="supportNotice" class="notice hidden" role="alert"></p>
+                <section id="supportEntryArea">
+                    <div class="support-user-entry-grid">
+                        <form id="supportForm" class="card support-new-ticket">
+                        <section class="section">
+                            <h2 class="section-heading">Yeni ticket</h2>
+                            <p class="section-copy">İlk mesajını ve destek türünü yaz. Ticket kodunu kaybetme; konuşmaya bu kodla döneceksin.</p>
+                            <div class="form-grid">
+                                <div class="field">
+                                    <label for="supportType">Destek türü</label>
+                                    <select id="supportType" required>
+                                        <option value="">Destek türü seç</option>
+                                        <option value="gameplay">Oyun içi destek</option>
+                                        <option value="technical">Teknik veya Discord desteği</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="supportSubject">Konu</label>
+                                    <input type="text" id="supportSubject" maxlength="120" placeholder="Sorununu kısaca özetle" required>
+                                </div>
+                                <div class="field full">
+                                    <label for="supportMessage">İlk mesajın</label>
+                                    <textarea id="supportMessage" maxlength="3000" placeholder="Yaşadığın durumu ve varsa denediğin çözümleri anlat." required></textarea>
+                                </div>
+                            </div>
+                            <div class="submit-row">
+                                <p>Ticket kodun oluşturulduktan sonra yalnızca bir kez gösterilir.</p>
+                                <button class="submit-button" id="supportSubmitButton" type="submit">Ticket oluştur</button>
+                            </div>
+                        </section>
+                    </form>
+
+                        <form id="ticketAccessForm" class="card">
+                            <section class="section">
+                                <h2 class="section-heading">Ticket’ıma dön</h2>
+                                <p class="section-copy">Daha önce aldığın 64 karakterli ticket kodunu girerek konuşmanı aç.</p>
+                                <div class="field">
+                                    <label for="ticketAccessCode">Ticket kodu</label>
+                                    <input type="text" id="ticketAccessCode" minlength="64" maxlength="64" pattern="[a-fA-F0-9]{64}" autocomplete="off" placeholder="Ticket kodunu buraya yapıştır" required>
+                                </div>
+                                <div class="submit-row">
+                                    <span></span>
+                                    <button class="submit-button" id="ticketAccessButton" type="submit">Ticket’ı aç</button>
+                                </div>
+                            </section>
+                        </form>
+
+                    </div>
+
+                    <section id="ticketCodeCard" class="card ticket-code-card hidden">
+                        <div>
+                            <p class="eyebrow">Ticket kodun</p>
+                            <h2>Bu kodu güvenli bir yere kaydet</h2>
+                            <p>Kodu kaybedersen ticket’ına tekrar erişemezsin. Güvenliğin için kodu başka kişilerle paylaşma.</p>
+                        </div>
+                        <code id="createdTicketCode"></code>
+                        <button id="copyTicketCode" class="refresh-button" type="button">Kodu kopyala</button>
+                    </section>
+                    <section id="userTicketThread" class="card support-conversation hidden">
+                        <div class="support-conversation-heading">
+                            <div>
+                                <p id="userConversationCategory" class="eyebrow"></p>
+                                <h2 id="userConversationSubject"></h2>
+                                <span id="userConversationStatus" class="ticket-status"></span>
+                            </div>
+                        </div>
+                        <div id="userTicketMessages" class="ticket-messages" aria-live="polite"></div>
+                        <form id="userTicketReplyForm" class="ticket-reply-form" data-mode="user">
+                            <label for="userTicketReply">Mesaj yaz</label>
+                            <textarea id="userTicketReply" maxlength="3000" placeholder="Yanıtını buraya yaz..." required></textarea>
+                            <button class="submit-button" id="userTicketReplyButton" type="submit">Mesajı gönder</button>
+                        </form>
+                    </section>
+                </section>
+
+                <section id="moderatorWorkspace" class="hidden">
+                    <div class="card support-account-bar">
+                        <div>
+                            <p class="eyebrow">Moderatör paneli</p>
+                            <p class="support-account-name">Ticket kuyruğu</p>
+                        </div>
+                        <button id="moderatorSignOut" class="logout-button" type="button">Çıkış yap</button>
+                    </div>
+                    <section class="card support-ticket-list-card">
+                        <div class="support-list-heading">
+                            <div>
+                                <p class="eyebrow">Destek merkezi</p>
+                                <h2>Tüm ticket’lar</h2>
+                            </div>
+                            <button class="refresh-button" id="refreshSupportTickets" type="button">Yenile</button>
+                        </div>
+                        <div id="supportTicketList" class="support-ticket-list"></div>
+                    </section>
+                    <section id="moderatorTicketThread" class="card support-conversation hidden">
+                        <div class="support-conversation-heading">
+                            <div>
+                                <p id="moderatorConversationCategory" class="eyebrow"></p>
+                                <h2 id="moderatorConversationSubject"></h2>
+                                <span id="moderatorConversationStatus" class="ticket-status"></span>
+                            </div>
+                            <button id="toggleTicketStatus" class="ticket-close-button hidden" type="button"></button>
+                        </div>
+                        <div id="moderatorTicketMessages" class="ticket-messages" aria-live="polite"></div>
+                        <form id="moderatorTicketReplyForm" class="ticket-reply-form" data-mode="moderator">
+                            <label for="moderatorTicketReply">Mesaj yaz</label>
+                            <textarea id="moderatorTicketReply" maxlength="3000" placeholder="Yanıtını buraya yaz..." required></textarea>
+                            <button class="submit-button" id="moderatorTicketReplyButton" type="submit">Mesajı gönder</button>
+                        </form>
+                    </section>
+                </section>
             </section>
 
             <section id="adminPanelScreen" class="card admin-card hidden">
@@ -153,7 +300,10 @@
                         <p class="eyebrow">Yönetim</p>
                         <h1>Başvuru inceleme paneli</h1>
                     </div>
-                    <button class="logout-button" type="button" onclick="cikisYap()">Güvenli çıkış</button>
+                    <div class="admin-header-actions">
+                        <button class="refresh-button" id="openSupportQueue" type="button">Ticket mesajlaşması</button>
+                        <button class="logout-button" type="button" onclick="cikisYap()">Güvenli çıkış</button>
+                    </div>
                 </div>
                 <div class="admin-tools">
                     <div class="folder-container">
@@ -166,6 +316,8 @@
                         <button id="folderAtkif" class="folder-btn" type="button" onclick="klasorDegistir('Atkif üye')">Aktif üye (<span id="countAtkif">0</span>)</button>
                         <button id="folderTerorist" class="folder-btn" type="button" onclick="klasorDegistir('Terorist')">Terorist (<span id="countTerorist">0</span>)</button>
                     </div><button id="folderObur" class="folder-btn" type="button" onclick="klasorDegistir('Obur üye')">Obur üye (<span id="countObur">0</span>)</button>
+                    <button id="folderSupportGame" class="folder-btn" type="button" onclick="klasorDegistir('Destek - Oyun içi')">Oyun içi destek (<span id="countSupportGame">0</span>)</button>
+                    <button id="folderSupportTech" class="folder-btn" type="button" onclick="klasorDegistir('Destek - Teknik/Discord')">Teknik destek (<span id="countSupportTech">0</span>)</button>
                     <button class="refresh-button" type="button" onclick="verileriYenile()">Yenile</button>
                 </div>
                 <div class="table-wrap">

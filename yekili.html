@@ -135,6 +135,50 @@
                     </div>
                 </section>
             </form>
+
+            <section class="support-section" aria-labelledby="supportHeading">
+                <div class="intro support-intro">
+                    <p class="eyebrow">Yardıma mı ihtiyacın var?</p>
+                    <h2 id="supportHeading">Destek Merkezi</h2>
+                    <p class="intro-copy">Başvuru formunun altındaki bu bölümden destek talebi oluşturabilirsin. İhtiyacına uygun kategoriyi seç, ekibimiz sana Discord üzerinden ulaşsın.</p>
+                </div>
+                <form id="supportForm" class="card">
+                    <section class="section">
+                        <h3 class="section-heading">Destek talebi oluştur</h3>
+                        <p class="section-copy">Aşağıdaki iki destek seçeneğinden birini belirle ve konuyu kısaca anlat.</p>
+                        <div class="form-grid">
+                            <div class="field full">
+                                <label for="supportType">Destek türü</label>
+                                <select id="supportType" required>
+                                    <option value="">Destek türü seç</option>
+                                    <option value="Destek - Oyun içi">Oyun içi destek</option>
+                                    <option value="Destek - Teknik/Discord">Teknik veya Discord desteği</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="supportDiscordName">Discord kullanıcı adın</label>
+                                <input type="text" id="supportDiscordName" maxlength="80" autocomplete="nickname" placeholder="Örnek: kullaniciadi" required>
+                            </div>
+                            <div class="field">
+                                <label for="supportAge">Yaşın</label>
+                                <input type="number" id="supportAge" min="13" max="99" inputmode="numeric" placeholder="Örnek: 20" required>
+                            </div>
+                            <div class="field">
+                                <label for="supportSubject">Konu</label>
+                                <input type="text" id="supportSubject" maxlength="120" placeholder="Sorununu kısaca özetle" required>
+                            </div>
+                            <div class="field full">
+                                <label for="supportMessage">Nasıl yardımcı olabiliriz?</label>
+                                <textarea id="supportMessage" maxlength="3000" placeholder="Yaşadığın durumu ve varsa denediğin çözümleri anlat." required></textarea>
+                            </div>
+                        </div>
+                        <div class="submit-row">
+                            <p>Talebin yönetici panelindeki ilgili destek klasörüne iletilir.</p>
+                            <button class="submit-button" id="supportSubmitButton" type="submit">Destek talebi gönder</button>
+                        </div>
+                    </section>
+                </form>
+            </section>
         </section>
 
         <section id="adminPanelScreen" class="card admin-card hidden">
@@ -155,6 +199,8 @@
                     <button id="folderSecurity" class="folder-btn" type="button" onclick="klasorDegistir('Security')">Güvenlik (<span id="countSecurity">0</span>)</button>
                     <button id="folderTerorist" class="folder-btn" type="button" onclick="klasorDegistir('Terorist')">Terorist (<span id="countTerorist">0</span>)</button>
                     <button id="folderObur" class="folder-btn" type="button" onclick="klasorDegistir('Obur üye')">Obur üye (<span id="countObur">0</span>)</button>
+                    <button id="folderSupportGame" class="folder-btn" type="button" onclick="klasorDegistir('Destek - Oyun içi')">Oyun içi destek (<span id="countSupportGame">0</span>)</button>
+                    <button id="folderSupportTech" class="folder-btn" type="button" onclick="klasorDegistir('Destek - Teknik/Discord')">Teknik destek (<span id="countSupportTech">0</span>)</button>
                 </div>
                 <button class="refresh-button" type="button" onclick="verileriYenile()">Yenile</button>
             </div>

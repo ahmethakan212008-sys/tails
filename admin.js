@@ -5,7 +5,7 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         const supabaseClient = supabaseConfigured
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
             : null;
-        const applicationTypes = ["Oyuncu", "Whitelist", "Moderatör", "Yetkili", "Verifyed", "Security", "Terorist", "Obur üye"];
+        const applicationTypes = ["Oyuncu", "Whitelist", "Moderatör", "Yetkili", "Verifyed", "Security", "Terorist", "Obur üye", "Destek - Oyun içi", "Destek - Teknik/Discord"];
         let aktifKlasor = "Oyuncu";
         let yenilemeSurumu = 0;
 
@@ -45,11 +45,26 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
         function klasorDegistir(tur) {
             aktifKlasor = tur;
             applicationTypes.forEach((type) => {
-                const buttonId = { Oyuncu: "folderOyuncu", Whitelist: "folderWhitelist", Moderatör: "folderMod", Yetkili: "folderYetkili", Verifyed: "folderVerifyed", Security: "folderSecurity", Terorist: "folderTerorist", "Obur üye": "folderObur" }[type];
+                const buttonId = {
+                    Oyuncu: "folderOyuncu",
+                    Whitelist: "folderWhitelist",
+                    Moderatör: "folderMod",
+                    Yetkili: "folderYetkili",
+                    Verifyed: "folderVerifyed",
+                    Security: "folderSecurity",
+                    Terorist: "folderTerorist",
+                    "Obur üye": "folderObur",
+                    "Destek - Oyun içi": "folderSupportGame",
+                    "Destek - Teknik/Discord": "folderSupportTech"
+                }[type];
                 document.getElementById(buttonId).classList.toggle("active", tur === type);
             });
             document.getElementById("dynamicHeading").textContent =
-                tur === "Oyuncu" || tur === "Whitelist" ? "Karakter adı" : "Başvuru alanı";
+                tur === "Oyuncu" || tur === "Whitelist"
+                    ? "Karakter adı"
+                    : tur.startsWith("Destek - ")
+                        ? "Konu"
+                        : "Başvuru alanı";
             verileriYenile();
         }
 
@@ -85,6 +100,8 @@ const SUPABASE_URL = "https://yvmgmhtmlxymaezmhxlh.supabase.co";
                 document.getElementById("countSecurity").textContent = applications.filter((item) => item.form_turu === "Security").length;
                 document.getElementById("countTerorist").textContent = applications.filter((item) => item.form_turu === "Terorist").length;
                 document.getElementById("countObur").textContent = applications.filter((item) => item.form_turu === "Obur üye").length;
+                document.getElementById("countSupportGame").textContent = applications.filter((item) => item.form_turu === "Destek - Oyun içi").length;
+                document.getElementById("countSupportTech").textContent = applications.filter((item) => item.form_turu === "Destek - Teknik/Discord").length;
                 const filtered = applications.filter((item) => item.form_turu === aktifKlasor);
                 if (!filtered.length) {
                     tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Bu klasörde henüz başvuru yok</td></tr>';

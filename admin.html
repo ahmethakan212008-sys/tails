@@ -10,7 +10,10 @@
 <body>
     <header class="topbar">
         <div class="brand">Simple RP <span>Form</span></div>
-        <a class="back-link" href="index.html">Başvuru formuna dön</a>
+        <nav class="back-links" aria-label="Yönetim bağlantıları">
+            <a class="back-link" href="index.html?support=1">Ticket mesajlaşması</a>
+            <a class="back-link" href="index.html">Başvuru formuna dön</a>
+        </nav>
     </header>
 
     <main>
@@ -47,6 +50,8 @@
                     <button id="folderSecurity" class="folder-button" type="button" onclick="klasorDegistir('Security')">Güvenlik (<span id="countSecurity">0</span>)</button>
                     <button id="folderTerorist" class="folder-button" type="button" onclick="klasorDegistir('Terorist')">Terorist (<span id="countTerorist">0</span>)</button>
                     <button id="folderObur" class="folder-button" type="button" onclick="klasorDegistir('Obur üye')">Obur üye (<span id="countObur">0</span>)</button>
+                    <button id="folderSupportGame" class="folder-button" type="button" onclick="klasorDegistir('Destek - Oyun içi')">Oyun içi destek (<span id="countSupportGame">0</span>)</button>
+                    <button id="folderSupportTech" class="folder-button" type="button" onclick="klasorDegistir('Destek - Teknik/Discord')">Teknik destek (<span id="countSupportTech">0</span>)</button>
                 </div>
             </div>
             <div class="table-wrap">
